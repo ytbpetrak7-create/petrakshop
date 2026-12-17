@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Výsledek platby – Petrakshop</title>
+    <link rel="stylesheet" href="platba.css">
+</head>
+<body>
+    <p class="nadpis">Výsledek platby</p>
+    <p id="vysledek" class="hlaska">Prověřuji platbu…</p>
+    <p><a class="odkaz" href="index.html">Zpět na obchod</a></p>
+
+<script>
+// Banka sem presmeruje po potvrzeni ci zruseni platby.
+// Redirekt nepovažujeme za důkaz - stav vždy ověříme přes backend.
+async function overitPlatbu() {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('payment_id');
+    const hlaska = document.getElementById('vysledek');
+
+    if (!id) {
+        hlaska.textContent = 'Chybí ID platby.';
+        hlaska.className = 'hlaska chyba';
+        return;
+    }
+
+    try {
+        const odpoved = await fetch('/api/banka/payment/' + encodeURIComponent(id));
+        const data = await odpoved.json().catch(function () { return null; });
+        if (!odpoved.ok || !data) {
+            throw new Error((data && data.error) || 'Platbu se nepodařilo ověřit.');
+        }
+
+        if (data.paid || data.status === 'succeeded') {
+            hlaska.textContent = 'Děkujeme, platba byla úspěšná.';
+            hlaska.className = 'hlaska ok';
+        } else if (data.status === 'cancelled') {
+            hlaska.textContent = 'Platba byla zrušena.';
+            hlaska.className = 'hlaska chyba';
+        } else if (data.status === 'expired' || data.status === 'failed') {
+            hlaska.textContent = 'Platba nebyla dokončena (' + data.status + ').';
+            hlaska.className = 'hlaska chyba';
+        } else {
+            hlaska.textContent = 'Platba čeká na potvrzení (stav: ' + data.status + ').';
+            hlaska.className = 'hlaska';
+        }
+        if (data.warning) {
+            hlaska.textContent += ' ' + data.warning;
+        }
+    } catch (err) {
+        hlaska.textContent = 'Chyba při ověřování: ' + err.message;
+        hlaska.className = 'hlaska chyba';
+    }
+}
+
+overitPlatbu();
+</script>
+</body>
+</html>

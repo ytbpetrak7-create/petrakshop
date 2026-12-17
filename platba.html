@@ -1,12 +1,14 @@
 <!DOCTYPE html>
-<link rel="stylesheet" href="platba.css">
+<html lang="cs">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Platba – Petrakshop</title>
+    <link rel="stylesheet" href="platba.css">
 </head>
 <body>
-    <p class="steam">steam</p>  
+    <!-- Puvodni zpusob platby: Steam darekova karta (Google Sheets / Apps Script). -->
+    <p class="steam">steam</p>
     <a class="kupsteam" href="https://store.steampowered.com/digitalgiftcards/?l=czech">kup steam card zde </a>
 
     <p class="nadpis">Zadej kód dárkové karty</p>
@@ -15,6 +17,18 @@
         <input type="button" value="poslat" onclick="poslatKod()">
     </div>
     <p id="hlaska" class="hlaska"></p>
+
+    <hr class="oddelovac">
+
+    <!-- Novy zpusob platby: Banka (hosted checkout). Kody zustavaji v google-sheet. -->
+    <p class="steam">Banka</p>
+    <p class="popis">Zaplatit přes Banku (falešné peníze pro školní projekt). Částka v Kč:</p>
+    <div class="formular banka-form">
+        <input type="number" id="bankaCastka" min="1" max="1000000" step="1" value="150">
+        <input type="button" value="Zaplatit přes Banku" onclick="poslatBankou()">
+    </div>
+    <p id="bankaHlaska" class="hlaska"></p>
+    <p class="popis">Po potvrzení tě Banka přesměruje zpět na <code>vysledek.html</code>. Platba se ověří přes server.</p>
 
 </body>
 <script>
@@ -35,15 +49,15 @@ function poslatKod() {
     }
 
     if (GAS_URL.indexOf("SEM-VLOZ") === 0) {
-        hlaska.textContent = "Není nastaven odkaz na skript – viz google-sheet/NASTAVENI.md";
+        hlaska.textContent = "Není nastaven odkaz na skript - viz google-sheet/NASTAVENI.md";
         hlaska.className = "hlaska chyba";
         return;
     }
 
-    hlaska.textContent = "Odesílám…";
+    hlaska.textContent = "Odesílám";
     hlaska.className = "hlaska";
 
-    // JSONP: nacitame skript s callbackem, diky tomu vidime odpovededi serveru
+    // JSONP: načteme skript s callbackem, díky tomu vidíme odpověď serveru.
     let cb = "giftCb" + Date.now();
     let hotovo = false;
     let skript = document.createElement("script");
@@ -87,5 +101,51 @@ function poslatKod() {
     skript.src = GAS_URL + "?action=giftCard&code=" + encodeURIComponent(kod) + "&callback=" + cb;
     document.body.appendChild(skript);
 }
+
+// ---------- Platba přes Banku ----------
+// API klíč zůstává na serveru (main.js). Prohlížeč jen zavolá /api/banka/create-payment.
+async function poslatBankou() {
+    const pole = document.getElementById("bankaCastka");
+    const hlaska = document.getElementById("bankaHlaska");
+    const castka = Number(pole.value);
+
+    if (!Number.isFinite(castka) || castka <= 0) {
+        hlaska.textContent = "Zadej prosím částku v Kč.";
+        hlaska.className = "hlaska chyba";
+        return;
+    }
+
+    hlaska.textContent = "Vytvářím platbu…";
+    hlaska.className = "hlaska";
+
+    try {
+        const odpoved = await fetch("/api/banka/create-payment", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ amountKc: castka }),
+        });
+        const data = await odpoved.json().catch(function () { return null; });
+
+        if (!odpoved.ok || !data || !data.checkout_url) {
+            const zprava = data && data.error ? data.error : "Server není dostupný.";
+            throw new Error(zprava);
+        }
+
+        // Přesměrování na hostovanou pokladnu Banky.
+        window.location.assign(data.checkout_url);
+    } catch (err) {
+        hlaska.textContent = "Platbu se nepodařilo vytvořit: " + err.message;
+        hlaska.className = "hlaska chyba";
+    }
+}
+
+// Volitelné: otevři platba.html?castka=199 a předvyplň částku z produktu.
+(function nastavitVychoziCastku() {
+    const params = new URLSearchParams(window.location.search);
+    const castka = Number(params.get("castka"));
+    if (Number.isFinite(castka) && castka > 0) {
+        document.getElementById("bankaCastka").value = String(castka);
+    }
+})();
 </script>
 </html>

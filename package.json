@@ -1,4 +1,15 @@
 {
+  "name": "petrakshop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Petrakshop - staticky e-shop s platbou pres Steam gift card a Banku",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node main.js",
+    "dev": "node main.js"
+  },
   "dependencies": {
     "express": "^5.3.0"
   }
