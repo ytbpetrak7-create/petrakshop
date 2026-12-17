@@ -2,12 +2,8 @@
     font-size: 60px;
 }
 .visa {
-  display: flex;
+  height: 100px;
 
-}
-.visa img {
-    height: 60px;
-    margin: 75px; 
 }
 .qrt {
   height: 500px;
@@ -19,4 +15,44 @@ body {
 }
 p {
   color: lightblue;
+}
+
+.steam {
+  font-size:  50px;
+}
+.kupsteam {
+    font-size: 35px;
+}
+.nadpis {
+  font-size: 30px;
+}
+.formular input[type="text"] {
+  font-size: 25px;
+  padding: 8px;
+  border: 2px solid lightblue;
+  background-color: #1b2838;
+  color: white;
+}
+.formular input[type="button"] {
+  font-size: 25px;
+  padding: 8px 20px;
+  margin-left: 10px;
+  border: 2px solid lightblue;
+  background-color: #1b2838;
+  color: lightblue;
+  cursor: pointer;
+}
+.formular input[type="button"]:hover {
+  background-color: lightblue;
+  color: #1b2838;
+}
+.hlaska {
+  font-size: 22px;
+  min-height: 30px;
+}
+.hlaska.ok {
+  color: lightgreen;
+}
+.hlaska.chyba {
+  color: lightsalmon;
 }

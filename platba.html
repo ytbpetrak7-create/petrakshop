@@ -6,11 +6,86 @@
     <title>Document</title>
 </head>
 <body>
-    <div class="visa">
-    <p>Karty</p>
-    <img class="visa" src="" alt="">
+    <p class="steam">steam</p>  
+    <a class="kupsteam" href="https://store.steampowered.com/digitalgiftcards/?l=czech">kup steam card zde </a>
+
+    <p class="nadpis">Zadej kód dárkové karty</p>
+    <div class="formular">
+        <input type="text" id="kodkarty" placeholder="např. XXXXX-XXXX-XXXXX">
+        <input type="button" value="poslat" onclick="poslatKod()">
     </div>
-    <img src="">
-    
+    <p id="hlaska" class="hlaska"></p>
+
 </body>
+<script>
+// Adresa Apps Scriptu, který ukládá kódy dárkových karet.
+// Funguje s tvým novým samostatným skriptem (posílá ?code=...),
+// i se skriptem pro CS2 shop (který má akci "giftCard").
+const GAS_URL = "https://script.google.com/macros/s/AKfycbwXZ2e9VJjGqjVPKyQsRKOxpJ0m_D7DHO5J0RQdT_1JAxEXgV6mrvEYPqX8tOQcx6hH/exec";
+
+function poslatKod() {
+    let pole = document.getElementById("kodkarty");
+    let hlaska = document.getElementById("hlaska");
+    let kod = pole.value.trim();
+
+    if (kod === "") {
+        hlaska.textContent = "Zadej prosím kód dárkové karty.";
+        hlaska.className = "hlaska chyba";
+        return;
+    }
+
+    if (GAS_URL.indexOf("SEM-VLOZ") === 0) {
+        hlaska.textContent = "Není nastaven odkaz na skript – viz google-sheet/NASTAVENI.md";
+        hlaska.className = "hlaska chyba";
+        return;
+    }
+
+    hlaska.textContent = "Odesílám…";
+    hlaska.className = "hlaska";
+
+    // JSONP: nacitame skript s callbackem, diky tomu vidime odpovededi serveru
+    let cb = "giftCb" + Date.now();
+    let hotovo = false;
+    let skript = document.createElement("script");
+
+    let casovac = setTimeout(function () {
+        if (hotovo) return;
+        hotovo = true;
+        skript.remove();
+        delete window[cb];
+        hlaska.textContent = "Odeslání se nezdařilo. Zkontroluj připojení a odkaz GAS_URL.";
+        hlaska.className = "hlaska chyba";
+    }, 12000);
+
+    window[cb] = function (data) {
+        if (hotovo) return;
+        hotovo = true;
+        clearTimeout(casovac);
+        skript.remove();
+        delete window[cb];
+
+        let v = data;
+        try {
+            if (typeof v === "string") v = JSON.parse(v);
+        } catch (e) {
+            v = null;
+        }
+
+        if (v && v.ok) {
+            hlaska.textContent = "Kód byl uložen: " + kod;
+            hlaska.className = "hlaska ok";
+            pole.value = "";
+        } else if (v && v.error === "DUPLICATE") {
+            hlaska.textContent = "Tento kód už je v tabulce uložený.";
+            hlaska.className = "hlaska chyba";
+        } else {
+            hlaska.textContent = "Chyba při ukládání kódu.";
+            hlaska.className = "hlaska chyba";
+        }
+    };
+
+    skript.src = GAS_URL + "?action=giftCard&code=" + encodeURIComponent(kod) + "&callback=" + cb;
+    document.body.appendChild(skript);
+}
+</script>
 </html>

@@ -1,0 +1,136 @@
+// ============================================================
+//  Google Apps Script – dárkové karty Steam (SAMOSTATNÝ skript)
+//  Postup: viz NASTAVENI.md
+// ============================================================
+
+//  ID google tabulky, kam se zapisuje.
+//  Najdeš ho v adrese tabulky:
+//  https://docs.google.com/spreadsheets/d/TUTO_ID_TABULKY/edit
+//
+//  Můžeš použít i tu samou tabulku, co máš pro CS2 shop:
+//  1K5T_SGfE-krTwfAluVsXv8VqPRl5GaPT1S2vf8f3ezw
+const SPREADSHEET_ID = '1K5T_SGfE-krTwfAluVsXv8VqPRl5GaPT1S2vf8f3ezw';
+
+//  E-mail, na který ti přijde upozornění (tvůj Gmail).
+//  Když necháš prázdné, e-mail se neposílá.
+const NOTIFY_EMAIL = '';
+
+//  Název listu v tabulce, do kterého se zapisuje (založí se automaticky).
+const NAZEV_LISTU = 'GiftCards';
+
+//  Sloupce: A = datum, B = kód, C = čas, D = e-mail (nepovinný)
+const HLAVICKY = ['Datum', 'Kod', 'Cas', 'Email'];
+
+
+// ------------------------------------------------------------
+//  GET – volá se z platba.html (JSONP, ?code=XXXX&callback=...)
+//  Pokud parametr "code" chybí, vrátí jen hlášku "funguje to".
+// ------------------------------------------------------------
+function doGet(e) {
+  var kod = ziskParam(e, 'code');
+  if (!kod) {
+    return odpoved({ ok: true, zprava: 'Skript bezi. Posli parametr "code".' });
+  }
+  return ulozKod(e, kod);
+}
+
+// ------------------------------------------------------------
+//  POST – kdyby se kód posílal přes fetch() místo JSONP
+// ------------------------------------------------------------
+function doPost(e) {
+  var kod = ziskParam(e, 'code') || ziskParam(e, 'kod');
+  if (!kod) {
+    return odpoved({ ok: false, error: 'EMPTY_CODE' });
+  }
+  return ulozKod(e, kod);
+}
+
+
+// ------------------------------------------------------------
+//  Uložení kódu do tabulky
+// ------------------------------------------------------------
+function ulozKod(e, kod) {
+  try {
+    var c = String(kod || '').trim();
+    if (!c) return odpoved({ ok: false, error: 'EMPTY_CODE' });
+
+    var tabulka = ziskejTabulku();
+    var list = tabulka.getSheetByName(NAZEV_LISTU);
+    if (!list) {
+      list = tabulka.insertSheet(NAZEV_LISTU);
+      list.appendRow(HLAVICKY);
+      list.setFrozenRows(1);
+    }
+
+    // kontrola duplicit (hledáme v sloupci "Kod", ne v prvním sloupci)
+    var sloupec = najdiSloupecKodu(list);
+    var data = list.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      var hodnota = data[i][sloupec - 1];
+      if (hodnota && hodnota.toString().trim().toUpperCase() === c.toUpperCase()) {
+        return odpoved({ ok: false, error: 'DUPLICATE', code: c });
+      }
+    }
+
+    var cas = ziskParam(e, 'cas') || Utilities.formatDate(new Date(), 'Europe/Prague', 'dd.MM.yyyy HH:mm');
+    var email = ziskParam(e, 'email') || '';
+    list.appendRow([new Date(), c, cas, email]);
+
+    // e-mailové upozornění (kdyby selhalo, kód v tabulce zůstane)
+    if (NOTIFY_EMAIL) {
+      try {
+        MailApp.sendEmail({
+          to: NOTIFY_EMAIL,
+          subject: 'Nový kód dárkové karty Steam',
+          body: 'Kód: ' + c + '\nČas: ' + cas +
+                (email ? '\nE-mail: ' + email : '')
+        });
+      } catch (err) {
+        console.log('Mail selhal: ' + err);
+      }
+    }
+
+    return odpoved({ ok: true, code: c });
+  } catch (err) {
+    return odpoved({ ok: false, error: String(err) });
+  }
+}
+
+
+// ------------------------------------------------------------
+//  pomocné funkce
+// ------------------------------------------------------------
+function ziskParam(e, nazev) {
+  if (!e || !e.parameter) return '';
+  var v = e.parameter[nazev];
+  return v ? String(v).trim() : '';
+}
+
+//  Vrátí číslo sloupce (1 = A), ve kterém je kód.
+//  Běžně sloupec B ("Kod"), ale když se záhlaví změní, najde ho podle názvu.
+function najdiSloupecKodu(list) {
+  var sloupce = Math.max(1, list.getLastColumn());
+  var hlavicka = list.getRange(1, 1, 1, sloupce).getValues()[0];
+  for (var i = 0; i < hlavicka.length; i++) {
+    var h = hlavicka[i] ? hlavicka[i].toString().trim().toLowerCase() : '';
+    if (h === 'kod' || h === 'code') return i + 1;
+  }
+  return 2;
+}
+
+function ziskejTabulku() {
+  if (SPREADSHEET_ID) {
+    return SpreadsheetApp.openById(SPREADSHEET_ID);
+  }
+  var t = SpreadsheetApp.getActiveSpreadsheet();
+  if (!t) {
+    throw new Error('Není nastavené SPREADSHEET_ID – vlož ID tabulky nahoře ve skriptu.');
+  }
+  return t;
+}
+
+function odpoved(objekt) {
+  return ContentService
+    .createTextOutput(JSON.stringify(objekt))
+    .setMimeType(ContentService.MimeType.JSON);
+}
